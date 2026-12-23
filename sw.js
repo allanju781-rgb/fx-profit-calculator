@@ -1,4 +1,4 @@
-const cacheName = 'fxprofit-offline-v1';
+const cacheName = 'fxprofit-offline-v2';
 const home = new URL('index.html', self.registration.scope).href;
 const assets = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
