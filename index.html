@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#083f34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>换汇利润计算器</title>
+<style>
+:root{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#172638;background:#eff4f6;--muted:#586879;--line:#d9e4e8;--accent:#076752}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1010px;margin:auto;padding:54px 24px 32px}
+h1{font-size:clamp(29px,5vw,43px);letter-spacing:-.05em;margin:0 0 9px}
+header p{color:var(--muted);margin:0 0 28px;line-height:1.6}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.panel{background:white;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 5px 22px #162a3610;min-width:0}
+h2{font-size:19px;margin:0 0 19px}
+.fields{display:grid;gap:14px}
+label{display:grid;gap:6px;font-size:14px;font-weight:650}
+.field{display:flex;align-items:center;border:1px solid #c9d6dc;border-radius:10px;background:#f8fafb;overflow:hidden}
+.field:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+input{width:100%;min-width:0;border:0;background:transparent;padding:11px 12px;font:inherit;font-size:16px;color:inherit;outline:none}
+input[aria-invalid=true]{background:#fff1ed}
+.unit{white-space:nowrap;color:var(--muted);font-weight:500;padding-right:12px;font-size:12px}
+button{margin-top:17px;border:1px solid #bfd3cc;background:white;color:var(--accent);border-radius:10px;padding:9px 13px;font:inherit;font-size:14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.profit{background:#083f34;color:white;border-radius:14px;padding:20px;margin-bottom:15px}
+.profit.negative{background:#852f26}
+.profit p{margin:0;font-size:14px}
+.profit strong{display:block;font-size:clamp(24px,5vw,38px);margin:4px 0 5px;overflow-wrap:anywhere;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.profit .minor{color:#edf4f1}
+dl{margin:0}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:11px 0;border-bottom:1px solid #edf1f3;font-size:14px;align-items:baseline}
+dt{color:var(--muted)}
+dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.note,.error{font-size:13px;line-height:1.6;margin:12px 0 0}
+.note{color:var(--muted)}
+.error{color:#852f26}
+[hidden]{display:none!important}
+@media(max-width:730px){main{padding:28px 14px}.layout{grid-template-columns:1fr;gap:14px}.panel{padding:18px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>换汇利润计算器</h1>
+  <p>人民币收付 → 美元现金 → USDT。修改任意数值，结果自动更新。</p>
+  <p id="offline-status" class="note" role="status"></p>
+</header>
+<div class="layout">
+<section class="panel" aria-labelledby="inputs-title">
+  <h2 id="inputs-title">交易数据</h2>
+  <form id="calculator" novalidate>
+    <div class="fields">
+      <label>供货商转给你的人民币<span class="field"><input name="incomingCny" type="text" inputmode="decimal" value="" required><span class="unit">元</span></span></label>
+      <label>给供货商的返款比例<span class="field"><input name="supplierPercent" type="text" inputmode="decimal" value="" required><span class="unit">%</span></span></label>
+      <label>给供货商的 USDT 汇率<span class="field"><input name="supplierRate" type="text" inputmode="decimal" value="" required><span class="unit">元 / USDT</span></span></label>
+      <label>你转给客户的人民币<span class="field"><input name="outgoingCny" type="text" inputmode="decimal" value="" required><span class="unit">元</span></span></label>
+      <label>客户给美元现金的汇率<span class="field"><input name="customerRate" type="text" inputmode="decimal" value="" required><span class="unit">元 / 美元</span></span></label>
+      <label>每 1 美元现金实换 USDT<span class="field"><input name="cashRate" type="text" inputmode="decimal" value="" required><span class="unit">USDT / 美元</span></span></label>
+      <label>其他手续费（可留空）<span class="field"><input name="fees" type="text" inputmode="decimal" value="0"><span class="unit">USDT</span></span></label>
+    </div>
+    <button type="reset">清空输入</button>
+    <p class="error" id="error" role="alert" hidden></p>
+  </form>
+</section>
+<section class="panel" aria-labelledby="results-title">
+  <h2 id="results-title">计算结果</h2>
+  <div class="profit" id="profit" aria-live="polite">
+    <p>本单净利润</p>
+    <strong id="profitUsdt">—</strong>
+    <p id="profitCny" class="minor"></p>
+  </div>
+  <dl>
+    <div class="row"><dt>收到的美元现金</dt><dd id="cashUsd">—</dd></div>
+    <div class="row"><dt>美元现金换回的 USDT</dt><dd id="receivedUsdt">—</dd></div>
+    <div class="row"><dt>付给供货商的 USDT</dt><dd id="supplierUsdt">—</dd></div>
+    <div class="row"><dt>人民币收支差额</dt><dd id="cnyDifference">—</dd></div>
+    <div class="row"><dt>其他手续费</dt><dd id="feeUsdt">—</dd></div>
+    <div class="row"><dt>美元现金成本</dt><dd id="costPerUsd">—</dd></div>
+    <div class="row"><dt>换成 USDT 后的成本</dt><dd id="costPerUsdt">—</dd></div>
+  </dl>
+  <p class="note">人民币及 USDT 等值利润按你填的供货商汇率折算。成本包含其他手续费，并计入人民币收支差额。已反映在美元实换汇率里的费用无需再填。</p>
+</section>
+</div>
+</main>
+<script>
+function calculate({ incomingCny, supplierPercent, supplierRate, outgoingCny, customerRate, cashRate, fees }) {
+  const cashUsd = outgoingCny / customerRate;
+  const receivedUsdt = cashUsd * cashRate;
+  const supplierUsdt = incomingCny * (supplierPercent / 100) / supplierRate;
+  const cnyDifference = incomingCny - outgoingCny;
+  const netCostCny = (supplierUsdt + fees) * supplierRate - cnyDifference;
+  const profitUsdt = receivedUsdt - netCostCny / supplierRate;
+  return {
+    cashUsd, receivedUsdt, supplierUsdt, cnyDifference, feeUsdt: fees, profitUsdt,
+    profitCny: profitUsdt * supplierRate,
+    costPerUsd: netCostCny / cashUsd,
+    costPerUsdt: netCostCny / receivedUsdt
+  };
+}
+
+const fields = {
+  incomingCny: ['供货商转给你的人民币', 0, Infinity],
+  supplierPercent: ['返款比例', 0, 100],
+  supplierRate: ['供货商汇率', Number.MIN_VALUE, Infinity],
+  outgoingCny: ['你转给客户的人民币', Number.MIN_VALUE, Infinity],
+  customerRate: ['客户汇率', Number.MIN_VALUE, Infinity],
+  cashRate: ['美元实换汇率', Number.MIN_VALUE, Infinity],
+  fees: ['手续费', 0, Infinity]
+};
+const display = {
+  profitUsdt: [' USDT', 2], profitCny: [' 元人民币', 2],
+  cashUsd: [' USD', 2], receivedUsdt: [' USDT', 2], supplierUsdt: [' USDT', 2],
+  cnyDifference: [' 元', 2], feeUsdt: [' USDT', 2],
+  costPerUsd: [' 元 / 美元', 4], costPerUsdt: [' 元 / USDT', 4]
+};
+const form = document.getElementById('calculator');
+const error = document.getElementById('error');
+const profit = document.getElementById('profit');
+const formatters = Object.fromEntries([2, 4].map(digits => [
+  digits, new Intl.NumberFormat('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+]));
+
+function readNumber(input, name) {
+  const value = input.value.trim().replaceAll('，', ',');
+  if (name === 'fees' && value === '') return 0;
+  if (!/^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(value)) return NaN;
+  return Number(value.replaceAll(',', ''));
+}
+
+function render() {
+  const values = {};
+  const invalid = [];
+  for (const [name, [label, min, max]] of Object.entries(fields)) {
+    const input = form.elements.namedItem(name);
+    const value = readNumber(input, name);
+    const valid = Number.isFinite(value) && value >= min && value <= max;
+    input.setAttribute('aria-invalid', String(!valid));
+    if (!valid) invalid.push(label);
+    values[name] = value;
+  }
+  let results = invalid.length ? null : calculate(values);
+  const overflow = results && Object.values(results).some(value => !Number.isFinite(value));
+  if (overflow) results = null;
+  error.hidden = Boolean(results);
+  error.textContent = overflow ? '数值超出计算范围，请检查输入。' : '请检查这些数值：' + invalid.join('、');
+  profit.classList.toggle('negative', Boolean(results && results.profitUsdt <= -0.005));
+  for (const [name, [unit, digits]] of Object.entries(display)) {
+    const target = document.getElementById(name);
+    if (!results) {
+      target.textContent = name === 'profitCny' ? '' : '—';
+      continue;
+    }
+    const value = Math.abs(results[name]) < 0.5 * 10 ** -digits ? 0 : results[name];
+    const prefix = name === 'profitCny' ? '约 ' : '';
+    target.textContent = prefix + formatters[digits].format(value) + unit;
+  }
+}
+
+const storageKey = 'fxProfitInputs';
+function rememberInputs() {
+  try {
+    const values = Object.fromEntries(new FormData(form));
+    localStorage.setItem(storageKey, JSON.stringify(values));
+  } catch {}
+}
+try {
+  const values = JSON.parse(localStorage.getItem(storageKey) || '{}');
+  for (const name of Object.keys(fields)) {
+    if (typeof values[name] === 'string') form.elements.namedItem(name).value = values[name];
+  }
+} catch {}
+form.addEventListener('input', () => { rememberInputs(); render(); });
+form.addEventListener('reset', () => queueMicrotask(() => { rememberInputs(); render(); }));
+form.addEventListener('submit', event => event.preventDefault());
+render();
+</script>
+<script>
+const offlineStatus = document.getElementById('offline-status');
+async function prepareOffline() {
+  if (!('serviceWorker' in navigator)) {
+    offlineStatus.textContent = '请通过 HTTPS 在 Safari 打开，以启用离线功能。';
+    return;
+  }
+  const markReady = () => { offlineStatus.textContent = '离线可用'; };
+  if (navigator.serviceWorker.controller) {
+    markReady();
+    return;
+  }
+  offlineStatus.textContent = '正在准备离线功能…';
+  navigator.serviceWorker.addEventListener('controllerchange', markReady, { once: true });
+  try {
+    const registration = await navigator.serviceWorker.register('./sw.js');
+    if (navigator.serviceWorker.controller) markReady();
+    const worker = registration.installing || registration.waiting;
+    if (worker) {
+      const checkState = () => {
+        if (worker.state === 'redundant' && !navigator.serviceWorker.controller) {
+          offlineStatus.textContent = '离线准备失败，请联网刷新。';
+        }
+      };
+      worker.addEventListener('statechange', checkState);
+      checkState();
+    }
+  } catch {
+    offlineStatus.textContent = '离线准备失败，请联网刷新。';
+  }
+}
+prepareOffline();
+</script>
+</body>
+</html>
