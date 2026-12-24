@@ -28,11 +28,11 @@ input[aria-invalid=true]{background:#fff1ed}
 .unit{white-space:nowrap;color:var(--muted);font-weight:500;padding-right:12px;font-size:12px}
 button{margin-top:17px;border:1px solid #bfd3cc;background:white;color:var(--accent);border-radius:10px;padding:9px 13px;font:inherit;font-size:14px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.profit{background:#083f34;color:white;border-radius:14px;padding:20px;margin-bottom:15px}
-.profit.negative{background:#852f26}
+.profit{background:#dcebe4;color:#233c34;border-radius:14px;padding:20px;margin-bottom:15px}
+.profit.negative{background:#f5ded9;color:#70291f}
 .profit p{margin:0;font-size:14px}
 .profit strong{display:block;font-size:clamp(24px,5vw,38px);margin:4px 0 5px;overflow-wrap:anywhere;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.profit .minor{color:#edf4f1}
+.profit .minor{color:#425f53}
 dl{margin:0}
 .row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:11px 0;border-bottom:1px solid #edf1f3;font-size:14px;align-items:baseline}
 dt{color:var(--muted)}
@@ -40,6 +40,28 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;o
 .note,.error{font-size:13px;line-height:1.6;margin:12px 0 0}
 .note{color:var(--muted)}
 .error{color:#852f26}
+
+.history-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.history-controls button{margin:0}
+.history-controls button[aria-pressed=true]{background:#476f60;color:white}
+.chart-heading{text-align:center;font-weight:650;margin:16px 0 4px}
+.chart-scroll{overflow-x:auto;padding:8px 0}
+.chart{display:flex;gap:8px;align-items:stretch;min-width:350px}
+.chart.month{min-width:950px;gap:4px}
+.bar-item{flex:1;min-width:0;text-align:center;font-size:11px;color:#586879}
+.bar-value{height:34px;font-variant-numeric:tabular-nums;overflow:hidden}
+.bar-space{height:150px;position:relative;background:#f7faf8;border-radius:5px}
+.bar-zero{position:absolute;left:0;right:0;border-top:1px solid #8ba398}
+.bar{position:absolute;left:20%;width:60%;background:#83a996;border-radius:4px 4px 0 0}
+.bar.negative{background:#cc9285;border-radius:0 0 4px 4px}
+.bar-label{margin-top:6px}
+.edit-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.edit-actions button{margin:0}
+.record{padding:13px 0;border-bottom:1px solid #edf1f3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.record strong{font-variant-numeric:tabular-nums}
+.record-editor{display:grid;gap:10px;background:#f7faf8;padding:14px;border-radius:10px;margin:10px 0}
+.record-editor label{font-size:13px}
+.record-editor input{border:1px solid #c9d6dc;border-radius:8px;background:white}
 [hidden]{display:none!important}
 @media(max-width:730px){main{padding:28px 14px}.layout{grid-template-columns:1fr;gap:14px}.panel{padding:18px}}
 </style>
@@ -57,10 +79,10 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;o
   <form id="calculator" novalidate>
     <div class="fields">
       <label>人民币金额<span class="field"><input name="incomingCny" type="text" inputmode="decimal" value="" required><span class="unit">元</span></span></label>
-      <label>给供货商的返款比例<span class="field"><input name="supplierPercent" type="text" inputmode="decimal" value="" required><span class="unit">%</span></span></label>
       <label>给供货商的 USDT 汇率<span class="field"><input name="supplierRate" type="text" inputmode="decimal" value="" required><span class="unit">元 / USDT</span></span></label>
       <label>客户给美元现金的汇率<span class="field"><input name="customerRate" type="text" inputmode="decimal" value="" required><span class="unit">元 / 美元</span></span></label>
-      <label>每 1 美元现金实换 USDT<span class="field"><input name="cashRate" type="text" inputmode="decimal" value="" required><span class="unit">USDT / 美元</span></span></label>
+      <label>给供货商的返款比例<span class="field"><input name="supplierPercent" type="text" inputmode="decimal" value="94" required><span class="unit">%</span></span></label>
+      <label>每 1 美元现金实换 USDT<span class="field"><input name="cashRate" type="text" inputmode="decimal" value="0.994" required><span class="unit">USDT / 美元</span></span></label>
     </div>
     <button type="reset">清空输入</button>
     <p class="error" id="error" role="alert" hidden></p>
@@ -85,7 +107,12 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;o
   <p class="note">人民币及 USDT 等值利润按你填的供货商汇率折算。</p>
 </section>
 </div>
-<section class="panel" style="margin-top:20px" aria-labelledby="history-title"><h2 id="history-title">利润记录</h2><p class="note">记录保存在当前设备。按当地日期统计，每周从周一开始。</p><label>选择日期 <input type="date" id="history-date"></label><div id="summary"></div><div id="history-list"></div><p id="history-error" class="error" role="alert"></p></section>
+<section class="panel" style="margin-top:20px" aria-labelledby="history-title"><h2 id="history-title">利润记录</h2><p class="note">记录保存在当前设备。按当地日期统计，每周从周一开始。</p><label>选择日期 <input type="date" id="history-date"></label><div id="summary"></div>
+<div class="history-controls"><button type="button" id="chart-week" aria-pressed="true">周利润图</button><button type="button" id="chart-month" aria-pressed="false">月利润图</button><button type="button" id="chart-refresh">刷新</button></div>
+<div class="history-controls"><button type="button" id="chart-previous" aria-label="上一周期">← 上一周期</button><button type="button" id="chart-next" aria-label="下一周期">下一周期 →</button></div>
+<div class="chart-heading" id="chart-heading"></div><div class="chart-scroll"><div id="profit-chart" class="chart" role="img"></div></div>
+<p class="note">金额为 USDT，点击日期选择对应记录。</p>
+<div id="history-list"></div><p id="history-error" class="error" role="alert"></p></section>
 </main>
 <script>
 function calculate({ incomingCny, supplierPercent, supplierRate, outgoingCny, customerRate, cashRate, fees }) {
@@ -173,7 +200,7 @@ function rememberInputs() {
 try {
   const values = JSON.parse(localStorage.getItem(storageKey) || '{}');
   for (const name of Object.keys(fields)) {
-    if (typeof values[name] === 'string') form.elements.namedItem(name).value = values[name];
+    if (!['supplierPercent', 'cashRate'].includes(name) && typeof values[name] === 'string') form.elements.namedItem(name).value = values[name];
   }
 } catch {}
 form.addEventListener('input', () => { rememberInputs(); render(); });
@@ -223,17 +250,107 @@ function renderHistory() {
     amount.textContent=formatters[2].format(entries.reduce((a,r)=>a+Number(r.profitUsdt),0))+' USDT';
     el.append(name,amount); summary.append(el);
   }
-  const items=records.filter(r=>r.date===selected).reverse();
+  renderChart(records, day);
+  const items=records.map((record,index)=>({record,index})).filter(item=>item.record.date===selected).reverse();
   if(!items.length){const p=document.createElement('p');p.className='note';p.textContent='所选日期暂无记录';list.append(p);return;}
-  for (const r of items) {
+  for (const {record:r,index} of items) {
     const row=document.createElement('div');row.className='row';
     const text=document.createElement('span');
     text.textContent=r.date+' '+r.time+' · '+formatters[2].format(Number(r.amount))+' 元';
     const amount=document.createElement('strong');
     amount.textContent=formatters[2].format(Number(r.profitUsdt))+' USDT';
-    row.append(text,amount);list.append(row);
+    const actions=document.createElement('div'); actions.className='edit-actions';
+    const edit=document.createElement('button'); edit.type='button'; edit.textContent='修改';
+    edit.addEventListener('click',()=>editRecord(index, row, list));
+    actions.append(amount,edit); row.append(text,actions);list.append(row);
   }
 }
+
+let chartMode = 'week';
+function shiftDate(date, days) { const result=new Date(date);result.setDate(result.getDate()+days);return result; }
+function renderChart(records, day) {
+  const chart=document.getElementById('profit-chart');
+  const heading=document.getElementById('chart-heading');
+  chart.replaceChildren();chart.classList.toggle('month',chartMode==='month');
+  let days;
+  if(chartMode==='week'){
+    const start=shiftDate(day,-(day.getDay()+6)%7);
+    days=Array.from({length:7},(_,i)=>shiftDate(start,i));
+    heading.textContent=localDate(days[0])+' 至 '+localDate(days[6]);
+  } else {
+    const count=new Date(day.getFullYear(),day.getMonth()+1,0).getDate();
+    days=Array.from({length:count},(_,i)=>new Date(day.getFullYear(),day.getMonth(),i+1,12));
+    heading.textContent=day.getFullYear()+' 年 '+(day.getMonth()+1)+' 月';
+  }
+  const totals=days.map(date=>records.filter(r=>r.date===localDate(date)).reduce((sum,r)=>sum+Number(r.profitUsdt),0));
+  const max=Math.max(0,...totals),min=Math.min(0,...totals);
+  const scale=max-min || 1, zero=(max/scale)*100;
+  chart.setAttribute('aria-label',heading.textContent+'，每天利润，单位 USDT');
+  days.forEach((date,i)=>{
+    const col=document.createElement('div');col.className='bar-item';
+    const value=document.createElement('div');value.className='bar-value';
+    value.textContent=totals[i]===0?'—':formatters[2].format(totals[i]);
+    const space=document.createElement('div');space.className='bar-space';
+    const line=document.createElement('div');line.className='bar-zero';line.style.top=zero+'%';
+    const bar=document.createElement('div');bar.className='bar'+(totals[i]<0?' negative':'');
+    bar.style.top=(totals[i]>=0?(max-totals[i])/scale:max/scale)*100+'%';
+    bar.style.height=Math.abs(totals[i])/scale*100+'%';
+    space.append(line,bar);
+    const label=document.createElement('button');label.type='button';label.className='bar-label';
+    label.style.cssText='padding:3px;margin:4px 0 0;border:0;font-size:11px';
+    label.textContent=chartMode==='week'?['一','二','三','四','五','六','日'][i]:String(i+1);
+    label.setAttribute('aria-label',localDate(date)+'，利润 '+formatters[2].format(totals[i])+' USDT');
+    label.addEventListener('click',()=>{dateInput.value=localDate(date);renderHistory();});
+    col.append(value,space,label);chart.append(col);
+  });
+}
+function editRecord(index,row,list) {
+  list.querySelectorAll('.record-editor').forEach(el=>el.remove());
+  let records;
+  try {records=loadRecords();}catch{historyError.textContent='无法读取记录';return;}
+  const record=records[index];
+  if(!record || !record.values){historyError.textContent='这条记录缺少原始交易数据，无法编辑。';return;}
+  const editor=document.createElement('form');editor.className='record-editor';
+  const inputs={};
+  const definitions=[['incomingCny','人民币金额'],['supplierRate','给供货商 USDT 汇率'],['customerRate','客户美元汇率'],['supplierPercent','返款比例（%）'],['cashRate','每美元换 USDT']];
+  for(const [key,title] of definitions){
+    const label=document.createElement('label');label.textContent=title;
+    const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.value=String(record.values[key] ?? '');
+    label.append(input);editor.append(label);inputs[key]=input;
+  }
+  const status=document.createElement('p');status.className='error';status.setAttribute('role','status');
+  const actions=document.createElement('div');actions.className='edit-actions';
+  const save=document.createElement('button');save.type='submit';save.textContent='保存修改';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';cancel.addEventListener('click',()=>editor.remove());
+  actions.append(save,cancel);editor.append(status,actions);row.after(editor);
+  editor.addEventListener('submit',event=>{
+    event.preventDefault();
+    const values={};
+    for(const [key] of definitions){values[key]=readNumber(inputs[key],key);const [,min,max]=fields[key];if(!Number.isFinite(values[key])||values[key]<min||values[key]>max){status.textContent='请检查所有数值和汇率。';return;}}
+    if(values.incomingCny<=0){status.textContent='人民币金额须大于零。';return;}
+    values.outgoingCny=values.incomingCny;values.fees=0;
+    const results=calculate(values);
+    if(Object.values(results).some(value=>!Number.isFinite(value))){status.textContent='数值超出计算范围。';return;}
+    try {
+      const current=loadRecords();
+      if(!current[index] || JSON.stringify(current[index])!==JSON.stringify(record)){status.textContent='记录已变化，请刷新后重试。';return;}
+      current[index]={...record, amount:values.incomingCny, profitUsdt:results.profitUsdt, profitCny:results.profitCny, values, results};
+      saveRecords(current);renderHistory();
+    } catch {status.textContent='保存失败，请检查设备存储。';}
+  });
+}
+document.getElementById('chart-week').addEventListener('click',()=>{chartMode='week';document.getElementById('chart-week').setAttribute('aria-pressed','true');document.getElementById('chart-month').setAttribute('aria-pressed','false');renderHistory();});
+document.getElementById('chart-month').addEventListener('click',()=>{chartMode='month';document.getElementById('chart-week').setAttribute('aria-pressed','false');document.getElementById('chart-month').setAttribute('aria-pressed','true');renderHistory();});
+function changePeriod(direction){
+  const day=new Date(dateInput.value+'T12:00:00');
+  if(Number.isNaN(day.getTime()))return;
+  if(chartMode==='week')day.setDate(day.getDate()+direction*7);
+  else {const wanted=day.getDate();day.setDate(1);day.setMonth(day.getMonth()+direction);day.setDate(Math.min(wanted,new Date(day.getFullYear(),day.getMonth()+1,0).getDate()));}
+  dateInput.value=localDate(day);renderHistory();
+}
+document.getElementById('chart-previous').addEventListener('click',()=>changePeriod(-1));
+document.getElementById('chart-next').addEventListener('click',()=>changePeriod(1));
+document.getElementById('chart-refresh').addEventListener('click',renderHistory);
 dateInput.value=localDate(new Date());
 dateInput.addEventListener('change',renderHistory);
 document.getElementById('save-result').addEventListener('click',()=>{
