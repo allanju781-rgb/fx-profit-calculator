@@ -16,7 +16,24 @@ body{margin:0}
 main{max-width:1010px;margin:auto;padding:54px 24px 32px}
 h1{font-size:clamp(29px,5vw,43px);letter-spacing:-.05em;margin:0 0 9px}
 header p{color:var(--muted);margin:0 0 28px;line-height:1.6}
-.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.header-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.header-title h1{margin:0;flex-shrink:1;min-width:0}
+.header-profit{text-align:right;min-width:0;color:#3b6757;font-variant-numeric:tabular-nums}
+.header-profit span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.header-profit strong{display:block;font-size:clamp(15px,3.8vw,21px);overflow-wrap:anywhere;line-height:1.2}
+.header-profit.negative{color:#983b30}
+@media(max-width:390px){.header-title h1{font-size:clamp(21px,6.4vw,29px)}.header-profit strong{font-size:clamp(13px,3.7vw,16px)}}
+
+.section-nav{display:flex;gap:5px;margin:0 0 14px;background:#e2ebe7;border-radius:12px;padding:5px}
+.section-nav button{flex:1;margin:0;padding:10px 4px;border:0;border-radius:9px;background:transparent;color:#536c62;white-space:nowrap;font-weight:650}
+.section-nav button[aria-current=true]{background:#fff;color:#245b47;box-shadow:0 2px 7px #102d1e14}
+.section-hint{text-align:center;color:#71837b;font-size:12px;margin:0 0 9px}
+.section-viewport{overflow:hidden;position:relative;touch-action:pan-y;min-width:0}
+.section-track{display:flex;align-items:flex-start;gap:0;will-change:transform}
+.section-track .panel{flex:0 0 100%;width:100%;scroll-margin-top:12px}
+.section-track.animating{transition:transform .25s ease}
+@media (prefers-reduced-motion:reduce){.section-track.animating{transition-duration:.01ms}}
+
 .panel{background:white;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 5px 22px #162a3610;min-width:0}
 h2{font-size:19px;margin:0 0 19px}
 .fields{display:grid;gap:14px}
@@ -63,17 +80,26 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;o
 .record-editor label{font-size:13px}
 .record-editor input{border:1px solid #c9d6dc;border-radius:8px;background:white}
 [hidden]{display:none!important}
-@media(max-width:730px){main{padding:28px 14px}.layout{grid-template-columns:1fr;gap:14px}.panel{padding:18px}}
+@media(max-width:730px){main{padding:28px 14px}.panel{padding:18px}}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <h1>换汇利润计算器</h1>
+  <div class="header-title">
+    <h1>换汇利润计算器</h1>
+    <div class="header-profit"><span>本单净利润</span><strong id="headerProfit" aria-live="polite">—</strong></div>
+  </div>
   <p>人民币收付 → 美元现金 → USDT。修改任意数值，结果自动更新。</p>
   <p id="offline-status" class="note" role="status"></p>
 </header>
-<div class="layout">
+<nav class="section-nav" aria-label="切换板块">
+  <button type="button" data-section="inputs-title" aria-current="true">交易数据</button>
+  <button type="button" data-section="results-title" aria-current="false">计算结果</button>
+  <button type="button" data-section="history-title" aria-current="false">利润记录</button>
+</nav>
+<p class="section-hint">左右滑动切换板块</p>
+<div class="section-viewport" id="section-viewport"><div class="section-track" id="section-track">
 <section class="panel" aria-labelledby="inputs-title">
   <h2 id="inputs-title">交易数据</h2>
   <form id="calculator" novalidate>
@@ -106,13 +132,13 @@ dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;o
   </dl>
   <p class="note">人民币及 USDT 等值利润按你填的供货商汇率折算。</p>
 </section>
-</div>
-<section class="panel" style="margin-top:20px" aria-labelledby="history-title"><h2 id="history-title">利润记录</h2><p class="note">记录保存在当前设备。按当地日期统计，每周从周一开始。</p><label>选择日期 <input type="date" id="history-date"></label><div id="summary"></div>
+<section class="panel" aria-labelledby="history-title"><h2 id="history-title">利润记录</h2><p class="note">记录保存在当前设备。按当地日期统计，每周从周一开始。</p><label>选择日期 <input type="date" id="history-date"></label><div id="summary"></div>
 <div class="history-controls"><button type="button" id="chart-week" aria-pressed="true">周利润图</button><button type="button" id="chart-month" aria-pressed="false">月利润图</button><button type="button" id="chart-refresh">刷新</button></div>
 <div class="history-controls"><button type="button" id="chart-previous" aria-label="上一周期">← 上一周期</button><button type="button" id="chart-next" aria-label="下一周期">下一周期 →</button></div>
 <div class="chart-heading" id="chart-heading"></div><div class="chart-scroll"><div id="profit-chart" class="chart" role="img"></div></div>
 <p class="note">金额为 USDT，点击日期选择对应记录。</p>
 <div id="history-list"></div><p id="history-error" class="error" role="alert"></p></section>
+</div></div>
 </main>
 <script>
 function calculate({ incomingCny, supplierPercent, supplierRate, outgoingCny, customerRate, cashRate, fees }) {
@@ -178,6 +204,10 @@ function render() {
   window.currentCalculation = results ? { values, results } : null;
   document.getElementById('totalCny').textContent = results ? formatters[2].format(values.incomingCny) + ' 元' : '—';
   profit.classList.toggle('negative', Boolean(results && results.profitUsdt <= -0.005));
+  const headerProfit = document.getElementById('headerProfit');
+  const shownProfit = results && Math.abs(results.profitUsdt) < 0.005 ? 0 : results?.profitUsdt;
+  headerProfit.textContent = results ? formatters[2].format(shownProfit) + ' USDT' : '—';
+  headerProfit.parentElement.classList.toggle('negative', Boolean(results && results.profitUsdt <= -0.005));
   for (const [name, [unit, digits]] of Object.entries(display)) {
     const target = document.getElementById(name);
     if (!results) {
@@ -189,6 +219,80 @@ function render() {
     target.textContent = prefix + formatters[digits].format(value) + unit;
   }
 }
+
+
+const viewport = document.getElementById('section-viewport');
+const track = document.getElementById('section-track');
+const panels = Array.from(track.children);
+const sectionButtons = Array.from(document.querySelectorAll('[data-section]'));
+// Swiping left from the first section goes to history as requested.
+const swipeOrder = ['inputs-title', 'history-title', 'results-title'];
+let activeSection = 'inputs-title';
+let switching = false;
+let touchStart = null;
+function panelFor(id) {
+  return panels.find(panel => panel.getAttribute('aria-labelledby') === id);
+}
+function setViewportHeight() {
+  const active = panelFor(activeSection);
+  if (active) viewport.style.height = active.offsetHeight + 'px';
+}
+function arrangeSections() {
+  const index = swipeOrder.indexOf(activeSection);
+  const left = swipeOrder[(index + swipeOrder.length - 1) % swipeOrder.length];
+  const right = swipeOrder[(index + 1) % swipeOrder.length];
+  const current = panelFor(activeSection);
+  for (const id of [left, activeSection, right]) track.append(panelFor(id));
+  for (const panel of panels) {
+    const visible = panel === current;
+    panel.inert = !visible;
+    panel.setAttribute('aria-hidden', String(!visible));
+  }
+  for (const button of sectionButtons) button.setAttribute('aria-current',String(button.dataset.section===activeSection));
+  track.classList.remove('animating');
+  track.style.transform = 'translateX(-100%)';
+  setViewportHeight();
+}
+function switchSection(id, direction) {
+  if (switching || id === activeSection || !panelFor(id)) return;
+  const index = swipeOrder.indexOf(activeSection);
+  const step = direction || (swipeOrder[(index + 1) % 3] === id ? 1 : -1);
+  switching = true;
+  track.classList.add('animating');
+  track.style.transform = step === 1 ? 'translateX(-200%)' : 'translateX(0)';
+  let finished = false;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    activeSection = id;
+    arrangeSections();
+    switching = false;
+  }
+  track.addEventListener('transitionend', finish, { once:true });
+  setTimeout(finish, 350);
+}
+for (const button of sectionButtons) button.addEventListener('click',()=>switchSection(button.dataset.section));
+viewport.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1 || event.target.closest('.chart-scroll')) { touchStart = null; return; }
+  touchStart = {x:event.touches[0].clientX,y:event.touches[0].clientY};
+}, {passive:true});
+viewport.addEventListener('touchend', event => {
+  if (!touchStart || event.changedTouches.length !== 1) return;
+  const dx = event.changedTouches[0].clientX - touchStart.x;
+  const dy = event.changedTouches[0].clientY - touchStart.y;
+  touchStart = null;
+  if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy)*1.3) return;
+  const direction = dx < 0 ? 1 : -1;
+  const index = swipeOrder.indexOf(activeSection);
+  switchSection(swipeOrder[(index + direction + 3) % 3], direction);
+}, {passive:true});
+if ('ResizeObserver' in window) {
+  const observer = new ResizeObserver(setViewportHeight);
+  for (const panel of panels) observer.observe(panel);
+} else {
+  window.addEventListener('resize',setViewportHeight);
+}
+arrangeSections();
 
 const storageKey = 'fxProfitInputs';
 function rememberInputs() {
@@ -253,6 +357,19 @@ function renderHistory() {
   renderChart(records, day);
   const items=records.map((record,index)=>({record,index})).filter(item=>item.record.date===selected).reverse();
   if(!items.length){const p=document.createElement('p');p.className='note';p.textContent='所选日期暂无记录';list.append(p);return;}
+  const removeDay=document.createElement('button'); removeDay.type='button'; removeDay.textContent='删除当天全部记录';
+  removeDay.addEventListener('click',()=>{
+    if (!window.confirm('确定删除 '+selected+' 的全部 '+items.length+' 笔记录吗？删除后无法恢复。')) return;
+    try {
+      const current=loadRecords();
+      if (JSON.stringify(current)!==JSON.stringify(records)) {
+        historyError.textContent='记录已变化，请刷新后重试。'; return;
+      }
+      saveRecords(current.filter(record=>record.date!==selected));
+      renderHistory();
+    } catch { historyError.textContent='删除失败，请检查手机存储空间或浏览器设置。'; }
+  });
+  list.append(removeDay);
   for (const {record:r,index} of items) {
     const row=document.createElement('div');row.className='row';
     const text=document.createElement('span');
@@ -262,7 +379,21 @@ function renderHistory() {
     const actions=document.createElement('div'); actions.className='edit-actions';
     const edit=document.createElement('button'); edit.type='button'; edit.textContent='修改';
     edit.addEventListener('click',()=>editRecord(index, row, list));
-    actions.append(amount,edit); row.append(text,actions);list.append(row);
+    const remove=document.createElement('button'); remove.type='button'; remove.textContent='删除';
+    remove.setAttribute('aria-label','删除 '+r.date+' '+r.time+' 的这条记录');
+    remove.addEventListener('click',()=>{
+      if (!window.confirm('确定删除 '+r.date+' '+r.time+' 的这条记录吗？删除后无法恢复。')) return;
+      try {
+        const current=loadRecords();
+        if (!current[index] || JSON.stringify(current[index])!==JSON.stringify(r)) {
+          historyError.textContent='记录已变化，请刷新后重试。'; return;
+        }
+        current.splice(index,1);
+        saveRecords(current);
+        renderHistory();
+      } catch { historyError.textContent='删除失败，请检查手机存储空间或浏览器设置。'; }
+    });
+    actions.append(amount,edit,remove); row.append(text,actions);list.append(row);
   }
 }
 
